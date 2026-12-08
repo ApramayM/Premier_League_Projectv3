@@ -24,7 +24,7 @@ export type PlayedMatch = {
 export const BASE_RATING = 1500;
 export const HOME_ADVANTAGE = 60;
 export const K_FACTOR = 20;
-export const PRIOR_SCALE = 1.2;
+export const PRIOR_SD = 100;
 
 // Ordered-logit link from Elo difference to home/draw/away (Hvattum & Arntzen 2010,
 // "Using ELO ratings for match result prediction in association football", IJF 26(3)).
@@ -33,23 +33,25 @@ export const PRIOR_SCALE = 1.2;
 export const LOGIT_SLOPE = 0.00579; // per Elo point, home advantage included
 export const LOGIT_CUT = 0.548;
 
-/** Starting rating from FPL strength fields; falls back to the 1-5 strength tier. */
-export function priorRatings(teams: TeamPrior[]): Map<number, number> {
-  const overall = teams.map((t) => {
+/**
+ * Starting ratings from FPL team strength. FPL has changed the scale between seasons
+ * (≈1000-1400 in some, 1-5 in 2026/27, with `strength` null), so values are standardised:
+ * a team one standard deviation above average starts PRIOR_SD Elo points above 1500.
+ */
+export function priorRatings(teams: TeamPrior[], priorSd = PRIOR_SD): Map<number, number> {
+  const score = (t: TeamPrior) => {
     const h = t.strength_overall_home, a = t.strength_overall_away;
-    return Number.isFinite(h) && Number.isFinite(a) ? ((h as number) + (a as number)) / 2 : null;
-  });
-  const usable = overall.filter((v): v is number => v !== null);
-  const mean = usable.length ? usable.reduce((s, v) => s + v, 0) / usable.length : 0;
-  const ratings = new Map<number, number>();
-  teams.forEach((t, i) => {
-    const o = overall[i];
-    // FPL overall strength spans roughly 1050-1350; scaled ×1.2 that is a ~360-point Elo spread,
-    // in line with the spread of Premier League clubs on clubelo.com.
-    if (o !== null && usable.length === teams.length) ratings.set(t.id, BASE_RATING + (o - mean) * PRIOR_SCALE);
-    else ratings.set(t.id, BASE_RATING + ((t.strength ?? 3) - 3) * 90);
-  });
-  return ratings;
+    if (Number.isFinite(h) && Number.isFinite(a)) return ((h as number) + (a as number)) / 2;
+    return Number.isFinite(t.strength) ? (t.strength as number) : null;
+  };
+  const raw = teams.map(score);
+  const known = raw.filter((v): v is number => v !== null);
+  const mean = known.length ? known.reduce((s, v) => s + v, 0) / known.length : 0;
+  const sd = known.length > 1 ? Math.sqrt(known.reduce((s, v) => s + (v - mean) ** 2, 0) / known.length) : 0;
+  return new Map(teams.map((t, i) => {
+    const v = raw[i];
+    return [t.id, v === null || sd === 0 ? BASE_RATING : BASE_RATING + ((v - mean) / sd) * priorSd];
+  }));
 }
 
 /** Goal-difference multiplier from the World Football Elo Ratings. */
@@ -65,14 +67,14 @@ export function expectedHome(homeRating: number, awayRating: number) {
 }
 
 /** Replay confirmed results in kickoff order. */
-export function rateTeams(teams: TeamPrior[], played: PlayedMatch[]) {
-  const ratings = priorRatings(teams);
+export function rateTeams(teams: TeamPrior[], played: PlayedMatch[], k = K_FACTOR, priorSd = PRIOR_SD) {
+  const ratings = priorRatings(teams, priorSd);
   const ordered = [...played].sort((a, b) => Date.parse(a.kickoff ?? '') - Date.parse(b.kickoff ?? ''));
   for (const m of ordered) {
     const rh = ratings.get(m.home), ra = ratings.get(m.away);
     if (rh === undefined || ra === undefined) continue;
     const actual = m.homeGoals > m.awayGoals ? 1 : m.homeGoals === m.awayGoals ? 0.5 : 0;
-    const delta = K_FACTOR * marginMultiplier(m.homeGoals - m.awayGoals) * (actual - expectedHome(rh, ra));
+    const delta = k * marginMultiplier(m.homeGoals - m.awayGoals) * (actual - expectedHome(rh, ra));
     ratings.set(m.home, rh + delta);
     ratings.set(m.away, ra - delta);
   }

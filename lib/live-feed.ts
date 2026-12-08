@@ -28,7 +28,7 @@ async function putCache(id: string, updated: number, data: unknown) {
 }
 
 async function fixtureSource(force = false) {
-  const row = await db().prepare('SELECT data,updated FROM feed_cache WHERE id=?').bind('pl-fixtures').first<{ data: string; updated: number }>();
+  const row = await db().prepare('SELECT data,updated FROM feed_cache WHERE id=?').bind('pl-fixtures-v2').first<{ data: string; updated: number }>();
   if (!force && row && Date.now() - row.updated < FIXTURE_TTL) return { ...JSON.parse(row.data), updated: row.updated } as { bootstrap: Bootstrap; fixtures: Fixture[]; updated: number };
 
   const [b, f] = (await Promise.all([publicJson(`${FPL}/bootstrap-static/`), publicJson(`${FPL}/fixtures/`)])) as [Bootstrap, Fixture[]];
@@ -42,14 +42,14 @@ async function fixtureSource(force = false) {
     finished: x.finished, finished_provisional: x.finished_provisional, team_h_score: x.team_h_score, team_a_score: x.team_a_score,
   }));
   const updated = Date.now();
-  await putCache('pl-fixtures', updated, { bootstrap, fixtures });
+  await putCache('pl-fixtures-v2', updated, { bootstrap, fixtures });
   return { bootstrap, fixtures, updated };
 }
 
 const EMPTY = { markets: [], weeks: [], selectedWeek: 0, fetchedAt: 0, fixturesUpdated: 0, fixturesConnected: false };
 
 export async function liveMarkets(force = false): Promise<LiveFeed> {
-  const row = await db().prepare('SELECT data,updated FROM feed_cache WHERE id=?').bind('weekly-markets').first<{ data: string; updated: number }>();
+  const row = await db().prepare('SELECT data,updated FROM feed_cache WHERE id=?').bind('weekly-markets-v2').first<{ data: string; updated: number }>();
   const prior: LiveFeed | null = row ? JSON.parse(row.data) : null;
   if (!force && row && Date.now() - row.updated < MARKET_TTL && prior) return prior;
 
@@ -67,7 +67,7 @@ export async function liveMarkets(force = false): Promise<LiveFeed> {
       ? 'Prices from bookmaker odds (API-Football), with the house model filling any gaps.'
       : 'Prices from the Touchline model: Elo ratings built from this season’s results.' + (connected() ? ' ' + odds.notice : '');
     const feed: LiveFeed = { ...merged, notice, fetchedAt: Date.now(), fixturesUpdated: official.updated, fixturesConnected: true };
-    await putCache('weekly-markets', feed.fetchedAt, feed);
+    await putCache('weekly-markets-v2', feed.fetchedAt, feed);
     return feed;
   } catch (e) {
     console.error('Fixture refresh failed:', e instanceof Error ? e.message : e);

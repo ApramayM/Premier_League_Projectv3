@@ -20,6 +20,12 @@ assert.ok(upset.get(2)>prior.get(2)&&upset.get(1)<prior.get(1),'winners gain, lo
 assert.ok(Math.abs(upset.get(1)+upset.get(2)-3000)<1e-9,'rating points are conserved');
 assert.equal(model.marginMultiplier(1),1);assert.equal(model.marginMultiplier(-2),1.5);assert.equal(model.marginMultiplier(4),15/8);
 const tierOnly=model.priorRatings([{id:1,strength:5},{id:2,strength:2}]);assert.ok(tierOnly.get(1)>tierOnly.get(2));
+// 2026/27 FPL format: strength null, overall strengths on a 1-5 scale. The spread must not collapse.
+const small=model.priorRatings([{id:1,strength:null,strength_overall_home:5,strength_overall_away:5},{id:2,strength:null,strength_overall_home:3,strength_overall_away:3},{id:3,strength:null,strength_overall_home:2,strength_overall_away:2}]);
+assert.ok(small.get(1)-small.get(3)>150,'1-5 scale still spreads teams: '+[...small.values()].map(Math.round));
+const large=model.priorRatings([{id:1,strength_overall_home:1250,strength_overall_away:1250},{id:2,strength_overall_home:1150,strength_overall_away:1150},{id:3,strength_overall_home:1100,strength_overall_away:1100}]);
+assert.ok(Math.abs((large.get(1)-large.get(3))-(small.get(1)-small.get(3)))<1e-6,'scale-free: same ordering pattern gives the same spread');
+assert.equal(model.priorRatings([{id:1,strength:null},{id:2,strength:null}]).get(1),1500,'no strength data -> neutral');
 
 // ---- Schema is idempotent (applied on every cold start) ----
 const pg=new PGlite();const {SCHEMA}=await import(compile('schema'));
