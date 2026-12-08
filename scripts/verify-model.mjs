@@ -58,5 +58,9 @@ const req=(origin,host='touchline.example')=>new Request('http://internal/api',{
 assert.equal(auth.sameOrigin(req('https://touchline.example')),true);assert.equal(auth.sameOrigin(req('https://evil.example')),false);
 assert.equal(auth.sameOrigin(new Request('http://x/',{method:'POST'})),false,'missing Origin is rejected');
 process.env.APP_ORIGIN='https://play.example';assert.equal(auth.sameOrigin(req('https://touchline.example')),false);assert.equal(auth.sameOrigin(req('https://play.example')),true);delete process.env.APP_ORIGIN;
+// ---- Google client ID repair ----
+assert.equal(auth.googleClientId('123-abc.apps.googleusercontent.com.apps.googleusercontent.com'),'123-abc.apps.googleusercontent.com');
+assert.equal(auth.googleClientId(' 123-abc.apps.googleusercontent.com '),'123-abc.apps.googleusercontent.com');
+assert.equal(auth.googleClientId(''),null);
 await pg.close();
-console.log('PASS: Elo pricing shape and conservation, idempotent schema, per-player sessions (alias regression), case-insensitive names, salted scrypt passwords, name rules, origin guard.');
+console.log('PASS: Elo pricing shape and conservation, idempotent schema, per-player sessions (alias regression), case-insensitive names, salted scrypt passwords, name rules, origin guard, Google client ID repair.');

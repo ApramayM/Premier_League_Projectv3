@@ -37,10 +37,14 @@ Vercel sends it automatically with the daily job (03:05 UTC), which settles ever
 | `GOOGLE_CLIENT_ID` | A "Continue with Google" button. Create an OAuth *Web* client in Google Cloud and add your site URL to its *Authorized JavaScript origins*. |
 | `APP_ORIGIN` | Pins the allowed origin (e.g. `https://touchline.vercel.app`). Without it, requests are checked against the host they were sent to. |
 
-## Things to verify after the first deploy
+## Verified in production (8 Dec 2026)
 
-- **The fixture feed loads on Vercel.** It uses the public Fantasy Premier League API, and Touchline has not yet been tested from Vercel's network. If the Matches page says the feed is unavailable, check the function logs for the status code.
-- **Prices look sensible.** Compare a few against a bookmaker. The model is calibrated to long-run Premier League averages, not to this week's odds, so the gaps between the two are the skill element of the game.
+- The Fantasy Premier League feed loads from Vercel; 240 upcoming matches are priced and open.
+- The database migrated in place over the earlier schema; existing data was kept.
+- Sign-up, log-in, sign-out, wrong-password rejection, trade validation, the table, and the cron guard were tested against the live site.
+- Model check: on 140 finished 2026/27 matches, walk-forward log-loss was 1.018, against 1.086 for constant base rates. Arsenal v Bournemouth was 65/20/15 against a margin-free Bet365 AU line of 59/24/18.
+
+Still unverified: a real Google sign-in. The production `GOOGLE_CLIENT_ID` has its domain suffix pasted twice (the code now repairs this), and the Google Cloud client must list `https://premierleagueprojectv3.vercel.app` under *Authorized JavaScript origins*.
 
 ## Operations
 

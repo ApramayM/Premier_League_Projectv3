@@ -93,9 +93,19 @@ export function validPassword(raw: unknown): raw is string {
 
 // ---- Optional Google sign-in ------------------------------------------------------------
 
-export const googleEnabled = () => !!process.env.GOOGLE_CLIENT_ID;
+/**
+ * The configured OAuth client ID, tidied: production had the domain suffix pasted twice
+ * ("….apps.googleusercontent.com.apps.googleusercontent.com"), which Google rejects.
+ */
+export function googleClientId(raw = process.env.GOOGLE_CLIENT_ID) {
+  const id = raw?.trim().replace(/(\.apps\.googleusercontent\.com)+$/i, '.apps.googleusercontent.com');
+  return id || null;
+}
+
+export const googleEnabled = () => !!googleClientId();
 
 export async function verifyCredential(token: string, nonce: string) {
-  if (!process.env.GOOGLE_CLIENT_ID) throw new Error('Google sign-in is not configured.');
-  return verifyGoogleToken(token, googleKeys, process.env.GOOGLE_CLIENT_ID, nonce);
+  const clientId = googleClientId();
+  if (!clientId) throw new Error('Google sign-in is not configured.');
+  return verifyGoogleToken(token, googleKeys, clientId, nonce);
 }
