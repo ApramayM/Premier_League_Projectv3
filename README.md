@@ -1,26 +1,51 @@
 # Touchline
 
-Premier League predictions with virtual money, daily odds snapshots, Google sign-in, persistent portfolios, automatic settlement, and an active-player leaderboard. Built with Next.js for Vercel and Neon Postgres.
+**Premier League picks with play money.** Everyone starts with $1,000 of virtual dollars, buys shares in home / draw / away, and climbs a shared table. A winning share pays $1, a losing one pays $0.
 
-## Game rules
+No real money changes hands: no deposits, withdrawals, prizes or bets.
 
-- New players start with $1,000 virtual dollars.
-- The aggregate purchase cost of remaining shares in a match cannot exceed 10% of current bankroll when buying.
-- Confirmed winning shares pay $1; losing shares pay $0. Trading locks at kickoff.
-- API-Football odds update in one scheduled batch per UTC day, with a hard 10-request daily ceiling. Page refreshes never call the odds provider. Free-plan current-season access must be verified; expired snapshots pause trading.
-- Official fixtures and results refresh separately; odds refreshes do not drive result settlement.
-- Vercel Hobby runs the background check daily. Opening a portfolio also settles confirmed results.
-- Portfolio history has 7-, 30-, and 90-day views.
-- Players who traded in the last 30 days appear on the leaderboard, ranked by total live portfolio value and return. Equal values share a rank. Google names and emails are not published.
+## Ship it (about 10 minutes)
 
-## GitHub to Vercel
+See **[DEPLOYMENT.md](DEPLOYMENT.md)**. You need a free Vercel account and a free Neon Postgres database, and nothing else. No API keys.
 
-Connect this repository's main branch to Vercel. Each push produces a deployment; vercel.json selects Next.js, the build command, and a daily cron. See [DEPLOYMENT.md](DEPLOYMENT.md) for setup and migration. GitHub Actions checks the app independently.
+## How the pieces fit
 
-## Development
+| Piece | Source | Needed? |
+| --- | --- | --- |
+| Fixtures & results | Official Fantasy Premier League API (public, no key) | Yes (automatic) |
+| Prices | **House Elo model** (`lib/model.ts`): ratings seeded from FPL team strength, updated after every result, converted to home/draw/away with an ordered logit (Hvattum & Arntzen, 2010) | Yes (automatic) |
+| Bookmaker prices | API-Football, once a day, overriding the model where fresh | Optional (`API_FOOTBALL_KEY`) |
+| Accounts | Player name + password (scrypt-hashed) | Yes (automatic) |
+| Google sign-in | Google Identity Services | Optional (`GOOGLE_CLIENT_ID`) |
+| Storage | Postgres (Neon); schema is applied automatically on first use | **Yes** (`DATABASE_URL`) |
+| Daily background settlement | Vercel Cron → `/api/cron` | Recommended (`CRON_SECRET`) |
 
-Use Node.js 22 or later. Run npm ci, npm test, and npm run build. Copy .env.example to .env.local and set private environment values for a development Postgres database, then run npm run db:migrate and npm run dev. Never connect preview deployments or tests to a production database.
+Results also settle whenever a player opens the site, so the cron is a safety net, not a requirement.
 
-## Current configuration requirements
+## Rules
 
-A connected Postgres database, Google web client ID, exact application origin, odds key, and cron secret are required to activate all features. Real Google login must be verified on the configured domain. Existing ChatGPT-hosted balances are not automatically transferred. Only virtual money: no deposits, withdrawals, prizes, or real-money bets.
+- Start with $1,000. Prices for the three outcomes always add up to $1.
+- Buy or sell at the posted price until kickoff; trading locks at kickoff.
+- At most 10% of your bankroll can be committed to any one match.
+- Confirmed results pay $1 per winning share.
+- The table ranks players who traded in the last 30 days by live portfolio value; ties share a rank.
+
+## Develop
+
+```bash
+npm ci
+npm test          # rules, pricing model, Postgres behaviour, auth
+npm run dev       # http://localhost:3000, with an embedded Postgres in .data/ (no setup)
+```
+
+Node 22. Without `DATABASE_URL`, development uses an embedded Postgres (PGlite) saved under `.data/`. To work offline, point `FPL_API_BASE` at a mock of the FPL API.
+
+```
+app/            UI (game.tsx is the main screen) and API routes
+lib/market.ts   game rules: pure functions, integer micro-dollars
+lib/model.ts    Elo pricing model
+lib/fixtures.ts merges the schedule, results, bookmaker quotes and model prices
+lib/live-feed.ts, lib/feed.ts   data fetching and caching
+lib/schema.ts   database schema (append-only)
+scripts/        tests and build helpers
+```

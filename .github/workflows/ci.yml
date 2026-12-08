@@ -1,4 +1,4 @@
-name: Validate Touchline
+name: Test Touchline
 on:
   push:
     branches: [main]

@@ -1,23 +1,23 @@
-import type { Metadata } from "next";
-import "./globals.css";
+import type { Metadata, Viewport } from 'next';
+import './globals.css';
 
 export const metadata: Metadata = {
-  title: "Touchline · Premier League Prediction Market",
-  description: "A virtual portfolio for Premier League predictions. Back match outcomes with odds-weighted shares.",
-  icons: {
-    icon: "/favicon.svg",
-    shortcut: "/favicon.svg",
+  title: 'Touchline · Premier League picks with play money',
+  description: 'Start with $1,000 of virtual money, back Premier League results, and climb the table against your friends.',
+  icons: { icon: '/favicon.svg' },
+  openGraph: {
+    title: 'Touchline · Premier League picks',
+    description: 'Start with $1,000 of play money. Back results. Beat your mates.',
+    type: 'website',
   },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: '#0f2b27', width: 'device-width', initialScale: 1 };
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className="antialiased">{children}</body>
+      <body>{children}</body>
     </html>
   );
 }

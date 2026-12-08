@@ -1,2 +1,2 @@
-import MarketApp from './dashboard';
-export default function Home() { return <MarketApp />; }
+import Game from './game';
+export default function Home() { return <Game />; }

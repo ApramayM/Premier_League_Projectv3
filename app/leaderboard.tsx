@@ -1,10 +1,51 @@
 'use client';
-import {useEffect,useState} from 'react';
-import {Table,TableBody,TableCell,TableHead,TableHeader,TableRow} from '@/components/ui/table';
-import {credit} from '@/lib/market';
-type Entry={rank:number;name:string;value:number;returnPercent:number;isYou:boolean};
-type Rankings={players:Entry[];yourRank:Entry|null;total:number;updatedAt:number;healthy:boolean};
-export default function Leaderboard({signedIn}:{signedIn:boolean}){const [data,setData]=useState<Rankings|null>(null);const [error,setError]=useState('');
- useEffect(()=>{if(!signedIn)return;let alive=true,pending=false;async function refresh(){if(pending||document.visibilityState!=='visible')return;pending=true;try{const r=await fetch('/api/leaderboard',{cache:'no-store'});const d=await r.json() as Rankings & {error:string};if(!r.ok)throw new Error(d.error);if(alive){setData(d);setError('');}}catch(e){if(alive)setError(e instanceof Error?e.message:'Leaderboard unavailable.');}finally{pending=false;}}void refresh();const timer=setInterval(()=>void refresh(),300000);return()=>{alive=false;clearInterval(timer);};},[signedIn]);
- return <section className="portfolio-history"><div className="eyebrow">THE TABLE THAT COUNTS</div><h2>Player leaderboard</h2><p className="source-note">Ranked by live portfolio value. Active means a live trade in the last 30 days. Everyone starts with $1,000; demo portfolios do not count. Equal values share a rank.</p>{!signedIn?<p><a href="/login">Sign in with Google to see player rankings.</a></p>:<>{error&&<p role="alert" className="negative">{error}</p>}{!data&&!error&&<p>Loading rankings…</p>}{data&&<><p className="source-note">{data.total} active players · Market values as of {new Date(data.updatedAt).toLocaleString()}. {!data.healthy&&'Feed unavailable; values may be stale.'}</p>{!data.players.length?<p>The league is open. Make a live prediction to appear here.</p>:<Table><TableHeader><TableRow><TableHead>Rank</TableHead><TableHead>Player</TableHead><TableHead>Portfolio</TableHead><TableHead>Return</TableHead></TableRow></TableHeader><TableBody>{data.players.map((p,i)=><TableRow key={i} className={p.isYou?'leader-you':''}><TableCell>#{p.rank}</TableCell><TableCell>{p.name}{p.isYou?' · You':''}</TableCell><TableCell>{credit(p.value)}</TableCell><TableCell className={p.returnPercent<0?'negative':'positive'}>{p.returnPercent>0?'+':''}{p.returnPercent.toFixed(2)}%</TableCell></TableRow>)}</TableBody></Table>}{data.yourRank&&data.yourRank.rank>100&&<p>Your rank: #{data.yourRank.rank} · {credit(data.yourRank.value)}</p>}<p className="source-note">Top 100 players shown. Values include available cash and marked holdings; confirmed results are reflected automatically.</p></>}</>}</section>;
+import { useEffect, useState } from 'react';
+import { credit } from '@/lib/market';
+import { api } from './types';
+
+type Entry = { rank: number; name: string; value: number; returnPercent: number; isYou: boolean };
+type Rankings = { players: Entry[]; yourRank: Entry | null; total: number; updatedAt: number };
+
+export default function Leaderboard({ signedIn }: { signedIn: boolean }) {
+  const [data, setData] = useState<Rankings | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    api<Rankings>('/api/leaderboard').then((d) => alive && setData(d)).catch((e: Error) => alive && setError(e.message));
+    return () => { alive = false; };
+  }, []);
+
+  const youShown = data?.players.some((p) => p.isYou);
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <div><h2>The table</h2><p className="muted">Everyone starts on $1,000. Ranked by live portfolio value. Shows players who picked in the last 30 days.</p></div>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {!data && !error && <div className="skeleton-list">{Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton short" />)}</div>}
+      {data && !data.players.length && <p className="muted">No one on the table yet — make the first pick and you’re top of the league.</p>}
+      {data && data.players.length > 0 && (
+        <table className="table">
+          <thead><tr><th>#</th><th>Player</th><th className="num">Value</th><th className="num">Return</th></tr></thead>
+          <tbody>
+            {data.players.map((p) => <Row key={p.rank + p.name} p={p} />)}
+            {!youShown && data.yourRank && <><tr className="gap"><td colSpan={4}>⋯</td></tr><Row p={data.yourRank} /></>}
+          </tbody>
+        </table>
+      )}
+      {data && !signedIn && <p className="muted"><a className="link" href="/login">Join the table →</a></p>}
+    </section>
+  );
+}
+
+function Row({ p }: { p: Entry }) {
+  return (
+    <tr className={p.isYou ? 'you' : ''}>
+      <td className="rank">{p.rank}</td>
+      <td>{p.name}{p.isYou && <span className="you-tag">you</span>}</td>
+      <td className="num">{credit(p.value)}</td>
+      <td className={`num ${p.returnPercent > 0 ? 'up' : p.returnPercent < 0 ? 'down' : ''}`}>{p.returnPercent > 0 ? '+' : ''}{p.returnPercent.toFixed(1)}%</td>
+    </tr>
+  );
 }

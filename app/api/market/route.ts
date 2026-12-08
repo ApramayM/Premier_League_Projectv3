@@ -1,17 +1,67 @@
-import {getPlayer,sameOrigin} from '@/lib/player-auth';
-import {db,loadAccount,saveAccount,settleAccount,recordHistory,readHistory,settlementStatus} from '@/lib/store';
-import {connected,fresh} from '@/lib/feed';
-import {liveMarkets} from '@/lib/live-feed';
-import {examples,executeTrade,freshAccount,outcomes,pricesFromOdds,settle,type Market,type Outcome,type Account} from '@/lib/market';
-export const dynamic='force-dynamic';
-const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
-async function state(req:Request){const user=await getPlayer();const mode=new URL(req.url).searchParams.get('mode')==='live'?'live':'demo';const id=user?`${user.userId}:${mode}`:null;let account=id?await loadAccount(id):freshAccount();const feed=mode==='live'?await liveMarkets():{markets:account.demoMarkets??structuredClone(examples),notice:'Illustrative fixtures and odds. Demo trades use a separate virtual balance.',fetchedAt:0,weeks:[],selectedWeek:0,fixturesUpdated:0,fixturesConnected:false};if(id&&mode==='live')account=(await settleAccount(id,feed.markets)).account;return {user,mode,id,account,...feed,connected:connected()};}
-export async function GET(req:Request){try{const s=await state(req);if(s.id)await recordHistory(s.id,s.account,s.markets);const history=s.id?await readHistory(s.id):[];return json({history,playerName:s.user?.displayName??null,settlementStatus:await settlementStatus(),account:s.account,markets:s.markets,notice:s.notice,connected:s.connected,fetchedAt:s.fetchedAt,weeks:s.weeks,selectedWeek:s.selectedWeek,fixturesUpdated:s.fixturesUpdated,fixturesConnected:s.fixturesConnected,signedIn:!!s.user});}catch{return json({error:'Could not load your portfolio. Please refresh to try again.'},503);}}
-export async function POST(req:Request){try{if(!sameOrigin(req))return json({error:'Cross-site requests are not allowed.'},403);if(!req.headers.get('content-type')?.startsWith('application/json'))return json({error:'JSON required.'},415);const s=await state(req);if(!s.id)return json({error:'Sign in to save your predictions.'},401);const body=await req.json() as Record<string,unknown>;if(body.revision!==s.account.revision)return json({error:'Your portfolio changed. Refresh and try again.'},409);let next:Account=s.account;
- if(body.action==='trade'){const m=s.markets.find(m=>m.id===body.marketId);if(!m)throw new Error('This market is not available.');if(s.mode==='live'&&!fresh(m))throw new Error('This quote is stale. Trading is paused until a fresh quote arrives.');next=executeTrade(s.account,m,body.outcome as Outcome,body.side as 'buy'|'sell',body.shares as number,body.price as number,Date.now(),s.markets);}
- else if(body.action==='settle'){next=settle(s.account,s.markets);}
- else if(body.action==='simulate'&&s.mode==='demo'){next=structuredClone(s.account);next.demoMarkets=s.markets.map(m=>{if(m.result)return m;const odds=m.odds.map(o=>Math.max(1.08,Math.round(o*(.9+Math.random()*.2)*100)/100));return {...m,odds,prices:pricesFromOdds(odds),updated:new Date().toISOString()};});}
- else if(body.action==='demo-result'&&s.mode==='demo'){if(!outcomes.includes(body.outcome as Outcome))throw new Error('Choose home, draw or away.');const m=s.markets.find(m=>m.id===body.marketId);if(!m||m.result)throw new Error('Choose an unsettled demo match.');next=structuredClone(s.account);next.demoMarkets=s.markets.map(m=>m.id===body.marketId?{...m,result:body.outcome as Outcome,closed:true}:m);next=settle(next,next.demoMarkets!);}
- else throw new Error('Unsupported action.');
- next=await saveAccount(s.id,next);if(body.action==='trade'&&s.mode==='live'){try{await db().prepare('UPDATE players SET last_trade_at=? WHERE id=?').bind(Date.now(),s.user!.userId).run();}catch{console.error('Trade saved; leaderboard activity update pending.');}}let history:Awaited<ReturnType<typeof readHistory>>=[];let health:Awaited<ReturnType<typeof settlementStatus>>={completedAt:null,healthy:false};try{await recordHistory(s.id,next,s.mode==='demo'?next.demoMarkets??s.markets:s.markets);history=await readHistory(s.id);health=await settlementStatus();}catch{console.error("Portfolio saved; history capture unavailable.");}return json({history,playerName:s.user?.displayName??null,settlementStatus:health,account:next,markets:next.demoMarkets&&s.mode==='demo'?next.demoMarkets:s.markets,notice:s.notice,connected:s.connected,fetchedAt:s.fetchedAt,weeks:s.weeks,selectedWeek:s.selectedWeek,fixturesUpdated:s.fixturesUpdated,fixturesConnected:s.fixturesConnected,signedIn:true});
- }catch(e){const msg=e instanceof Error?e.message:'Could not save your action.';return json({error:msg.includes('D1')||msg.includes('SQL')?'Storage unavailable. Your action was not saved.':msg},400);}}
+import { getPlayer, sameOrigin } from '@/lib/player-auth';
+import { db, loadAccount, saveAccount, settleAccount, recordHistory, readHistory, settlementStatus, portfolioId } from '@/lib/store';
+import { fresh } from '@/lib/feed';
+import { liveMarkets } from '@/lib/live-feed';
+import { executeTrade, freshAccount, outcomes, type Outcome } from '@/lib/market';
+import { failure, json, readJson, UserError } from '@/lib/http';
+import { googleEnabled } from '@/lib/player-auth';
+
+export const dynamic = 'force-dynamic';
+
+async function snapshot() {
+  const [player, feed] = await Promise.all([getPlayer(), liveMarkets()]);
+  const id = player ? portfolioId(player.userId) : null;
+  const account = id ? (await settleAccount(id, feed.markets)).account : freshAccount();
+  return { player, id, account, feed };
+}
+
+function body(s: Awaited<ReturnType<typeof snapshot>>, history: Awaited<ReturnType<typeof readHistory>>, status: Awaited<ReturnType<typeof settlementStatus>>) {
+  const { feed } = s;
+  return {
+    signedIn: !!s.player, playerName: s.player?.displayName ?? null, googleEnabled: googleEnabled(),
+    account: s.account, history, settlementStatus: status,
+    markets: feed.markets.filter((m) => !m.archived || s.account.positions.some((p) => p.marketId === m.id)),
+    weeks: feed.weeks, selectedWeek: feed.selectedWeek, notice: feed.notice,
+    fetchedAt: feed.fetchedAt, fixturesConnected: feed.fixturesConnected,
+  };
+}
+
+export async function GET() {
+  try {
+    const s = await snapshot();
+    if (s.id) await recordHistory(s.id, s.account, s.feed.markets);
+    const [history, status] = await Promise.all([s.id ? readHistory(s.id) : [], settlementStatus()]);
+    return json(body(s, history, status));
+  } catch (e) {
+    return failure(e, 'Could not load the market. Please refresh to try again.');
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    if (!sameOrigin(req)) return json({ error: 'Cross-site requests are not allowed.' }, 403);
+    const input = await readJson(req);
+    const s = await snapshot();
+    if (!s.id || !s.player) return json({ error: 'Sign in to make predictions.' }, 401);
+    if (input.revision !== s.account.revision) return json({ error: 'Your portfolio changed. Refreshed — please try again.' }, 409);
+    if (input.action !== 'trade') throw new UserError('Unsupported action.');
+
+    const market = s.feed.markets.find((m) => m.id === input.marketId);
+    if (!market) throw new UserError('This match is not available.');
+    if (!outcomes.includes(input.outcome as Outcome)) throw new UserError('Choose home, draw or away.');
+    if (!fresh(market)) throw new UserError('This price is out of date. Refresh for a current price.');
+    const next = await saveAccount(s.id, executeTrade(
+      s.account, market, input.outcome as Outcome, input.side === 'sell' ? 'sell' : 'buy',
+      input.shares as number, input.price as number, Date.now(), s.feed.markets,
+    ));
+    await db().prepare('UPDATE players SET last_trade_at=? WHERE id=?').bind(Date.now(), s.player.userId).run();
+    await recordHistory(s.id, next, s.feed.markets);
+    const [history, status] = await Promise.all([readHistory(s.id), settlementStatus()]);
+    return json(body({ ...s, account: next }, history, status));
+  } catch (e) {
+    if (e instanceof UserError || (e instanceof Error && /kickoff|price|match limit|virtual dollars|own that many|whole number|another request|not available/i.test(e.message)))
+      return json({ error: e.message }, 400);
+    if (e instanceof SyntaxError) return json({ error: 'Invalid request.' }, 400);
+    return failure(e, 'Your prediction was not saved. Please try again.');
+  }
+}

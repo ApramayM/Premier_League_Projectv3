@@ -1,5 +1,17 @@
+import { db } from '@/lib/store';
+import { CHALLENGE, authCookie, digest, googleEnabled, randomToken } from '@/lib/player-auth';
+import { failure, json } from '@/lib/http';
 
-import {db} from '@/lib/store';
-import {CHALLENGE,authCookie,digest,randomToken} from '@/lib/player-auth';
-export const dynamic='force-dynamic';
-export async function GET(){if(!process.env.GOOGLE_CLIENT_ID||!process.env.APP_ORIGIN)return Response.json({configured:false},{headers:{'Cache-Control':'no-store'}});const nonce=randomToken();await db().prepare('INSERT INTO login_challenges (token_hash,expires_at) VALUES (?,?)').bind(await digest(nonce),Date.now()+600000).run();return Response.json({configured:true,clientId:process.env.GOOGLE_CLIENT_ID,nonce},{headers:{'Cache-Control':'no-store','Set-Cookie':authCookie(CHALLENGE,nonce,600)}});}
+export const dynamic = 'force-dynamic';
+
+/** Issues a single-use nonce for Google sign-in, when Google is configured. */
+export async function GET() {
+  if (!googleEnabled()) return json({ configured: false });
+  try {
+    const nonce = randomToken();
+    await db().prepare('INSERT INTO login_challenges (token_hash,expires_at) VALUES (?,?)').bind(await digest(nonce), Date.now() + 600000).run();
+    return json({ configured: true, clientId: process.env.GOOGLE_CLIENT_ID, nonce }, 200, { 'Set-Cookie': authCookie(CHALLENGE, nonce, 600) });
+  } catch (e) {
+    return failure(e, 'Google sign-in is temporarily unavailable.');
+  }
+}

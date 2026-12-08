@@ -2,9 +2,9 @@ import ts from 'typescript';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
-const pg=new PGlite();await pg.exec(readFileSync(new URL('../migrations/001_initial.sql',import.meta.url),'utf8'));
 function compile(name,imports={}){let s=ts.transpileModule(readFileSync(new URL('../lib/'+name+'.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText;for(const [from,to] of Object.entries(imports))s=s.replaceAll("'"+from+"'",JSON.stringify(to));return 'data:text/javascript;base64,'+Buffer.from(s).toString('base64');}
-const databaseUrl=compile('database',{'@neondatabase/serverless':import.meta.resolve('@neondatabase/serverless')});const {createDatabase}=await import(databaseUrl);
+const pg=new PGlite();const {SCHEMA}=await import(compile('schema'));for(const statement of SCHEMA)await pg.exec(statement);
+const databaseUrl=compile('database',{'@neondatabase/serverless':import.meta.resolve('@neondatabase/serverless'),'./schema':'data:text/javascript,export const SCHEMA=[];'});const {createDatabase}=await import(databaseUrl);
 const database=createDatabase(async(text,values)=>{const r=await pg.query(text,values);return {rows:r.rows,rowCount:r.affectedRows??r.rows.length};});
 globalThis.__touchlineTestDb=database;
 const mockDatabase='data:text/javascript,export const db=()=>globalThis.__touchlineTestDb;';

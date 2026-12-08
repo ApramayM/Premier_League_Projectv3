@@ -47,17 +47,29 @@ const markedLoss={...exact,prices:[250000,375000,375000]};assert.equal(matchAllo
 assert.doesNotThrow(()=>executeTrade(boundary,markedLoss,'home','sell',1,250000));
 assert.throws(()=>executeTrade(a,{...exact,quoted:false},'home','buy',1,500000),/not available/);
 const fixtureSource=readFileSync(new URL('../lib/fixtures.ts',import.meta.url),'utf8');
-const fixtureCode=ts.transpileModule(fixtureSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText;
+const marketModule='data:text/javascript;base64,'+Buffer.from(output).toString('base64');
+const modelCode=ts.transpileModule(readFileSync(new URL('../lib/model.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText;
+const modelModule='data:text/javascript;base64,'+Buffer.from(modelCode).toString('base64');
+const fixtureCode=ts.transpileModule(fixtureSource,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022}}).outputText.replaceAll("'./market'",JSON.stringify(marketModule)).replaceAll("'./model'",JSON.stringify(modelModule));
+const NOW=Date.parse('2026-10-01T12:00:00Z');
 const {mapFixtures,teamKey}=await import('data:text/javascript;base64,'+Buffer.from(fixtureCode).toString('base64'));
 const bootstrap={teams:[{id:1,name:'Man City'},{id:2,name:'Spurs'}],events:[{id:6,name:'Gameweek 6',is_current:true,is_next:false},{id:7,name:'Gameweek 7',is_current:false,is_next:true}]};
 const fixture={id:1,code:9876,event:6,team_h:1,team_a:2,kickoff_time:'2026-10-10T15:00:00Z',started:false,finished:false,finished_provisional:false,team_h_score:null,team_a_score:null};
 const quote={...exact,id:'odds-id',home:'Manchester City',away:'Tottenham Hotspur',kickoff:fixture.kickoff_time};
-const mapped=mapFixtures(bootstrap,[fixture],[],[quote]);assert.equal(mapped.markets[0].quoted,true);assert.equal(mapped.selectedWeek,6);
-const withoutOdds=mapFixtures(bootstrap,[fixture],[],[]).markets[0];assert.equal(withoutOdds.quoted,false);assert.equal(withoutOdds.prices.length,0);assert.equal(withoutOdds.closed,true);
-const provisional=mapFixtures(bootstrap,[{...fixture,started:true,finished:false,finished_provisional:true,team_h_score:2,team_a_score:1}],[],[]);assert.equal(provisional.markets[0].result,undefined);
-const finished=mapFixtures(bootstrap,[{...fixture,finished:true,finished_provisional:true,team_h_score:2,team_a_score:1}],[],[]);assert.equal(finished.markets[0].result,'home');assert.equal(finished.selectedWeek,7);
-const draw=mapFixtures(bootstrap,[{...fixture,finished:true,finished_provisional:true,team_h_score:1,team_a_score:1}],[],[]);assert.equal(draw.markets[0].result,'draw');
-const missingScore=mapFixtures(bootstrap,[{...fixture,finished:true,finished_provisional:true,team_h_score:null,team_a_score:1}],[],[]);assert.equal(missingScore.markets[0].result,undefined);
-const rescheduled=mapFixtures(bootstrap,[{...fixture,kickoff_time:'2026-10-12T15:00:00Z'}],mapped.markets,[quote]);assert.equal(rescheduled.markets[0].id,mapped.markets[0].id);assert.equal(rescheduled.markets[0].quoted,false);
+const mapped=mapFixtures(bootstrap,[fixture],[],[quote],NOW);assert.equal(mapped.markets[0].quoted,true);assert.equal(mapped.markets[0].source,quote.source);assert.equal(mapped.selectedWeek,6);
+// No bookmaker quote: the house model prices the match, so it is still tradable before kickoff.
+const modelled=mapFixtures(bootstrap,[fixture],[],[],NOW).markets[0];assert.equal(modelled.quoted,true);assert.equal(modelled.source,'model');assert.equal(modelled.prices.reduce((a,b)=>a+b,0),UNIT);assert.equal(modelled.closed,false);
+// A stale (closed) bookmaker quote is ignored in favour of the model.
+assert.equal(mapFixtures(bootstrap,[fixture],[],[{...quote,closed:true}],NOW).markets[0].source,'model');
+// Kickoff passed or no date: not tradable.
+assert.equal(mapFixtures(bootstrap,[fixture],[],[],Date.parse(fixture.kickoff_time)+1).markets[0].quoted,false);
+assert.equal(mapFixtures(bootstrap,[{...fixture,kickoff_time:null}],[],[],NOW).markets[0].quoted,false);
+const provisional=mapFixtures(bootstrap,[{...fixture,started:true,finished:false,finished_provisional:true,team_h_score:2,team_a_score:1}],[],[],NOW);assert.equal(provisional.markets[0].result,undefined);assert.equal(provisional.markets[0].quoted,false);
+const finished=mapFixtures(bootstrap,[{...fixture,started:true,finished:true,finished_provisional:true,team_h_score:2,team_a_score:1}],[],[],NOW);assert.equal(finished.markets[0].result,'home');assert.equal(finished.selectedWeek,7);
+const draw=mapFixtures(bootstrap,[{...fixture,finished:true,finished_provisional:true,team_h_score:1,team_a_score:1}],[],[],NOW);assert.equal(draw.markets[0].result,'draw');
+const missingScore=mapFixtures(bootstrap,[{...fixture,finished:true,finished_provisional:true,team_h_score:null,team_a_score:1}],[],[],NOW);assert.equal(missingScore.markets[0].result,undefined);
+const rescheduled=mapFixtures(bootstrap,[{...fixture,kickoff_time:'2026-10-12T15:00:00Z'}],mapped.markets,[quote],NOW);assert.equal(rescheduled.markets[0].id,mapped.markets[0].id);assert.equal(rescheduled.markets[0].source,'model','moved fixture no longer matches the old quote');
+// Positions keep their last price after kickoff so portfolios stay marked until settlement.
+const kicked=mapFixtures(bootstrap,[{...fixture,started:true}],[modelled],[],NOW).markets[0];assert.deepEqual(kicked.prices,modelled.prices);assert.equal(kicked.closed,true);
 assert.equal(teamKey("Nott'm Forest"),'nottingham forest');
-console.log('PASS: USD formatting, exact 10% boundary, aggregate outcomes, sell/rebuy allowance, per-match separation, bankroll changes, fixture matching, missing odds, final-only results, draws, weekly rollover and rescheduling.');
+console.log('PASS: USD formatting, exact 10% boundary, aggregate outcomes, sell/rebuy allowance, per-match separation, bankroll changes, fixture matching, missing odds, final-only results, draws, weekly rollover, rescheduling, model pricing fallback and kickoff locks.');
