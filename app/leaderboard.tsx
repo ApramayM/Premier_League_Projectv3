@@ -20,14 +20,14 @@ export default function Leaderboard({ signedIn }: { signedIn: boolean }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <div><h2>The table</h2><p className="muted">Everyone starts on $1,000. Ranked by live portfolio value. Shows players who picked in the last 30 days.</p></div>
+        <div><h2>The table</h2><p className="muted">Everyone starts on $1,000. Ranked by balance — cash plus stakes in play. Shows players who bet in the last 30 days.</p></div>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       {!data && !error && <div className="skeleton-list">{Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton short" />)}</div>}
-      {data && !data.players.length && <p className="muted">No one on the table yet — make the first pick and you’re top of the league.</p>}
+      {data && !data.players.length && <p className="muted">No one on the table yet — place the first bet and you’re top of the league.</p>}
       {data && data.players.length > 0 && (
         <table className="table">
-          <thead><tr><th>#</th><th>Player</th><th className="num">Value</th><th className="num">Return</th></tr></thead>
+          <thead><tr><th>#</th><th>Player</th><th className="num">Balance</th><th className="num">Return</th></tr></thead>
           <tbody>
             {data.players.map((p) => <Row key={p.rank + p.name} p={p} />)}
             {!youShown && data.yourRank && <><tr className="gap"><td colSpan={4}>⋯</td></tr><Row p={data.yourRank} /></>}

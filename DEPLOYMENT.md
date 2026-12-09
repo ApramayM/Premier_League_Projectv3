@@ -25,7 +25,7 @@ Vercel sends it automatically with the daily job (03:05 UTC), which settles ever
 
 ## 4. Redeploy and share
 
-**Deployments → ⋯ → Redeploy.** Then open the site, create an account, make a pick and check it appears under *My picks* and on *Table*. Send the URL to your friends.
+**Deployments → ⋯ → Redeploy.** Then open the site, create an account, place a bet and check it appears under *My bets* and on *Table*. Send the URL to your friends.
 
 ---
 

@@ -95,6 +95,24 @@ export function outcomeProbabilities(homeRating: number, awayRating: number): [n
 }
 
 /** Decimal odds equivalent of the model, used only for display. */
+/**
+ * The standard UK bookmaker price ladder (fractional n/d). Offering only these prices means
+ * decimal, fractional and American odds all state the same payout exactly, as at a real bookmaker.
+ */
+export const LADDER: [number, number][] = [
+  [1, 50], [1, 33], [1, 25], [1, 20], [1, 16], [1, 14], [1, 12], [1, 10], [1, 9], [1, 8], [2, 15], [1, 7], [2, 13], [1, 6], [2, 11],
+  [1, 5], [2, 9], [1, 4], [2, 7], [3, 10], [1, 3], [4, 11], [2, 5], [4, 9], [1, 2], [8, 15], [4, 7], [8, 13], [4, 6], [8, 11],
+  [4, 5], [5, 6], [10, 11], [1, 1], [11, 10], [6, 5], [5, 4], [11, 8], [6, 4], [13, 8], [7, 4], [15, 8], [2, 1], [9, 4], [12, 5],
+  [5, 2], [13, 5], [11, 4], [3, 1], [10, 3], [7, 2], [4, 1], [9, 2], [5, 1], [11, 2], [6, 1], [13, 2], [7, 1], [15, 2], [8, 1],
+  [17, 2], [9, 1], [10, 1], [11, 1], [12, 1], [14, 1], [16, 1], [18, 1], [20, 1], [22, 1], [25, 1], [28, 1], [33, 1], [40, 1], [50, 1],
+];
+const LADDER_DECIMALS = LADDER.map(([n, d]) => 1 + n / d);
+
+/** Decimal odds for each probability, snapped to the nearest ladder price by implied probability. */
 export function fairOdds(probabilities: number[]) {
-  return probabilities.map((p) => Math.round((1 / p) * 100) / 100);
+  return probabilities.map((p) => {
+    let best = LADDER_DECIMALS[0];
+    for (const o of LADDER_DECIMALS) if (Math.abs(1 / o - p) < Math.abs(1 / best - p)) best = o;
+    return best;
+  });
 }

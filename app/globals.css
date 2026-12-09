@@ -211,23 +211,23 @@ b, strong { font-weight: 650; }
 .hero-stat span { color: #a9c0b8; }
 .hero-stat b { font-size: 28px; }
 .chart { margin: 0 -6px; }
-.positions, .activity { list-style: none; margin: 0; padding: 0; }
-.positions li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.positions li:first-child { border-top: 0; }
-.pos-main { display: grid; gap: 2px; min-width: 0; }
-.pos-main .muted { font-size: 13px; }
-.pos-side { display: grid; justify-items: end; gap: 2px; font-variant-numeric: tabular-nums; }
-.pos-side small { font-weight: 650; }
-.activity li { display: grid; grid-template-columns: 72px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
-.activity li:first-child { border-top: 0; }
-.activity li div { display: grid; min-width: 0; }
-.activity li b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.activity li small { color: var(--muted); font-size: 12px; }
-.activity strong { font-variant-numeric: tabular-nums; }
-.tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; text-align: center; border-radius: 6px; padding: 4px 0; background: #eef2f0; color: var(--muted); }
-.tag.settle { background: #dff3e6; color: var(--green); }
+.bets { list-style: none; margin: 0; padding: 0; }
+.bets li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.bets li:first-child { border-top: 0; }
+.bet-main { display: grid; gap: 2px; min-width: 0; }
+.bet-main .muted { font-size: 13px; }
+.bet-side { display: grid; justify-items: end; gap: 4px; font-variant-numeric: tabular-nums; }
+.bet.lost .bet-main b { color: var(--muted); }
+.odds-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 6px; background: #eef2f0; font-size: 13px; font-weight: 750; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+.tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; text-align: center; border-radius: 6px; padding: 3px 8px; background: #eef2f0; color: var(--muted); }
+.tag.open { background: #eef0fb; color: #4150a0; }
+.tag.won { background: #dff3e6; color: var(--green); }
 .tag.lost { background: #fdeeee; color: var(--red); }
-.tag.sell { background: #eef0fb; color: #4150a0; }
+.rename { display: flex; gap: 8px; margin-top: 12px; }
+.rename input { flex: 1; min-width: 0; border: 1.5px solid #cfd9d4; border-radius: 10px; padding: 10px 12px; font: 600 16px var(--font); }
+.rename input:focus { outline: 0; border-color: var(--green); box-shadow: 0 0 0 3px rgb(31 122 85 / 15%); }
+.odds-format { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.odds-format .segmented { margin: 0; }
 
 /* ---------- Table ---------- */
 .table { width: 100%; border-collapse: collapse; font-size: 15px; }

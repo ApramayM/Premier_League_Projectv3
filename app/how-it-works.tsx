@@ -16,14 +16,14 @@ export default function HowItWorks({ variant = 'button' }: { variant?: 'button' 
             </div>
             <ol className="rules">
               <li><b>You get $1,000 of virtual money.</b> It’s play money — there’s nothing to deposit and nothing to cash out.</li>
-              <li><b>Every match has three prices:</b> home win, draw, away win. They add up to $1 and read like probabilities: 62¢ means “about a 62% chance”.</li>
-              <li><b>Buy shares in the result you believe in.</b> A winning share pays $1, a losing one pays nothing. Buy Wolves at 15¢ and they win? Each share returns $1.</li>
-              <li><b>Change your mind before kickoff.</b> You can sell shares back at the current price until the match starts.</li>
-              <li><b>Spread your risk.</b> You can put at most 10% of your bankroll on any one match.</li>
-              <li><b>Results settle automatically</b> once the official result is confirmed — usually within a few hours of full time.</li>
-              <li><b>Climb the table.</b> Players are ranked by portfolio value. The skill is spotting prices that are wrong.</li>
+              <li><b>Every match has odds for a home win, draw and away win.</b> Odds of 2.50 mean a $10 bet returns $25 — your $10 back plus $15 profit.</li>
+              <li><b>Your odds are locked when you bet.</b> If the price moves afterwards, you still get paid at the odds you took.</li>
+              <li><b>Bets close at kickoff</b> and can’t be cancelled once placed.</li>
+              <li><b>Spread your risk.</b> You can stake at most 10% of your bankroll on any one match.</li>
+              <li><b>Bets settle automatically</b> once the official result is in — usually within a few hours of full time. Winnings land in your cash.</li>
+              <li><b>Climb the table.</b> Players are ranked by balance: cash plus stakes still in play. The skill is spotting odds that are too generous.</li>
             </ol>
-            <p className="muted small">Prices come from our Elo model (team ratings updated after every result) or, when connected, from bookmaker odds with the margin removed.</p>
+            <p className="muted small">Odds come from our Elo model (team ratings updated after every result) with no bookmaker margin, so they’re fairer than you’d find at a real bookie. You can switch between decimal, fractional and American odds at the bottom of the Matches page.</p>
           </div>
         </div>
       )}

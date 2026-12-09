@@ -1,18 +1,22 @@
 import { db } from './database';
-import { freshAccount, settle, type Market, type Account } from './market';
+import { freshAccount, migrateAccount, openBets, settle, type Market, type Account } from './market';
 import { historyPoint, historyBucket, type HistoryPoint } from './history';
 export { db } from './database';
 
 /** Portfolio ids are `<playerId>:live` (kept for compatibility with earlier data). */
 export const portfolioId = (playerId: string) => `${playerId}:live`;
 
-export async function loadAccount(id: string) {
+/** Loads a portfolio, converting share-era accounts to bets on the fly. `legacy` means it still needs saving. */
+async function readAccount(id: string, markets: Market[] = []) {
   await db().prepare('INSERT INTO portfolios (id,version,data) VALUES (?,0,?) ON CONFLICT(id) DO NOTHING').bind(id, JSON.stringify(freshAccount())).run();
   const row = await db().prepare('SELECT version,data FROM portfolios WHERE id=?').bind(id).first<{ version: number; data: string }>();
   if (!row) throw new Error('Portfolio not found.');
-  const stored = JSON.parse(row.data) as Account & { demoMarkets?: unknown };
-  delete stored.demoMarkets;
-  return { ...stored, revision: row.version } as Account;
+  const data = JSON.parse(row.data);
+  return { account: { ...migrateAccount(data, markets), revision: row.version } as Account, legacy: data.version !== 2 };
+}
+
+export async function loadAccount(id: string, markets: Market[] = []) {
+  return (await readAccount(id, markets)).account;
 }
 
 /** Optimistic concurrency: the write only lands if nobody else saved since we loaded. */
@@ -26,9 +30,10 @@ export async function saveAccount(id: string, a: Account) {
 
 export async function settleAccount(id: string, markets: Market[]) {
   for (let attempt = 0; attempt < 3; attempt++) {
-    const account = await loadAccount(id);
+    const { account, legacy } = await readAccount(id, markets);
     const next = settle(account, markets);
-    if (next.trades.length === account.trades.length) return { account, changed: false };
+    // Save when something settled, or once to persist a converted share-era account.
+    if (!legacy && openBets(next).length === openBets(account).length) return { account, changed: false };
     try {
       return { account: await saveAccount(id, next), changed: true };
     } catch (e) {

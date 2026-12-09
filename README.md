@@ -1,8 +1,8 @@
 # Touchline
 
-**Premier League picks with play money.** Everyone starts with $1,000 of virtual dollars, buys shares in home / draw / away, and climbs a shared table. A winning share pays $1, a losing one pays $0.
+**Premier League betting with play money.** Everyone starts with $1,000 of virtual dollars, backs home / draw / away at fixed odds, and climbs a shared table. A winning bet pays stake × odds; a losing one pays nothing.
 
-No real money changes hands: no deposits, withdrawals, prizes or bets.
+No real money changes hands: no deposits, withdrawals or prizes. Every bet is virtual.
 
 ## Ship it (about 10 minutes)
 
@@ -13,8 +13,8 @@ See **[DEPLOYMENT.md](DEPLOYMENT.md)**. You need a free Vercel account and a fre
 | Piece | Source | Needed? |
 | --- | --- | --- |
 | Fixtures & results | Official Fantasy Premier League API (public, no key) | Yes (automatic) |
-| Prices | **House Elo model** (`lib/model.ts`): ratings seeded from FPL team strength, updated after every result, converted to home/draw/away with an ordered logit (Hvattum & Arntzen, 2010) | Yes (automatic) |
-| Bookmaker prices | API-Football, once a day, overriding the model where fresh | Optional (`API_FOOTBALL_KEY`) |
+| Odds | **House Elo model** (`lib/model.ts`): ratings seeded from FPL team strength, updated after every result, converted to home/draw/away probabilities with an ordered logit (Hvattum & Arntzen, 2010), quoted as fair decimal odds (no margin) | Yes (automatic) |
+| Bookmaker odds | API-Football, once a day, offered as quoted (bookmaker margin included), overriding the model where fresh | Optional (`API_FOOTBALL_KEY`) |
 | Accounts | Player name + password (scrypt-hashed) | Yes (automatic) |
 | Google sign-in | Google Identity Services | Optional (`GOOGLE_CLIENT_ID`) |
 | Storage | Postgres (Neon); schema is applied automatically on first use | **Yes** (`DATABASE_URL`) |
@@ -24,11 +24,12 @@ Results also settle whenever a player opens the site, so the cron is a safety ne
 
 ## Rules
 
-- Start with $1,000. Prices for the three outcomes always add up to $1.
-- Buy or sell at the posted price until kickoff; trading locks at kickoff.
-- At most 10% of your bankroll can be committed to any one match.
-- Confirmed results pay $1 per winning share.
-- The table ranks players who traded in the last 30 days by live portfolio value; ties share a rank.
+- Start with $1,000. Minimum stake $1.
+- Odds are locked when the bet is placed; bets close at kickoff and cannot be cancelled.
+- At most 10% of your bankroll can be staked on any one match.
+- A winning bet pays stake × odds (rounded to the micro-dollar); settlement is automatic and idempotent.
+- The table ranks players who bet in the last 30 days by balance (cash + open stakes); ties share a rank.
+- Accounts from the earlier share-trading version convert losslessly: each holding becomes a bet with stake = what was paid and returns = shares × $1, so the odds are exactly the average price paid.
 
 ## Develop
 

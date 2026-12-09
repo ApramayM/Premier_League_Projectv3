@@ -1,16 +1,17 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LogOut, RefreshCw } from 'lucide-react';
-import { STARTING_CASH, credit, freshAccount, portfolioValue, type Market, type Outcome } from '@/lib/market';
-import { api, kickoffDay, type Snapshot } from './types';
+import { STARTING_CASH, credit, freshAccount, openBets, portfolioValue, type Market, type Outcome } from '@/lib/market';
+import { api, kickoffDay, type OddsFormat, type Snapshot } from './types';
 import MatchCard from './match-card';
-import TradeSheet from './trade-sheet';
-import Portfolio from './portfolio';
+import BetSlip from './bet-slip';
+import MyBets from './my-bets';
 import Leaderboard from './leaderboard';
 import HowItWorks from './how-it-works';
 import Brand from './brand';
 
-type Tab = 'matches' | 'portfolio' | 'table';
+type Tab = 'matches' | 'bets' | 'table';
+const FORMATS: { id: OddsFormat; text: string }[] = [{ id: 'decimal', text: '2.50' }, { id: 'fractional', text: '6/4' }, { id: 'american', text: '+150' }];
 const EMPTY: Snapshot = {
   signedIn: false, playerName: null, googleEnabled: false, account: freshAccount(), history: [],
   settlementStatus: { completedAt: null, healthy: false }, markets: [], weeks: [], selectedWeek: 0, notice: '', fetchedAt: 0, fixturesConnected: false,
@@ -23,7 +24,13 @@ export default function Game() {
   const [toast, setToast] = useState('');
   const [tab, setTab] = useState<Tab>('matches');
   const [week, setWeek] = useState<number | null>(null);
-  const [ticket, setTicket] = useState<{ marketId: string; outcome: Outcome; side: 'buy' | 'sell' } | null>(null);
+  const [ticket, setTicket] = useState<{ marketId: string; outcome: Outcome } | null>(null);
+  const [format, setFormat] = useState<OddsFormat>('decimal');
+  useEffect(() => {
+    const saved = localStorage.getItem('odds-format');
+    if (saved === 'decimal' || saved === 'fractional' || saved === 'american') setFormat(saved);
+  }, []);
+  const chooseFormat = (f: OddsFormat) => { setFormat(f); localStorage.setItem('odds-format', f); };
   const pending = useRef(false);
 
   const load = useCallback(async (quiet = false) => {
@@ -72,7 +79,8 @@ export default function Game() {
     return [...groups.entries()];
   }, [weekMarkets]);
 
-  const value = portfolioValue(data.account, data.markets);
+  const value = portfolioValue(data.account);
+  const openCount = openBets(data.account).length;
   const pnl = value - STARTING_CASH;
   const market = ticket ? data.markets.find((m) => m.id === ticket.marketId) : undefined;
 
@@ -87,17 +95,17 @@ export default function Game() {
         <div className="topbar-inner">
           <Brand />
           <nav className="tabs" aria-label="Sections">
-            {(['matches', 'portfolio', 'table'] as Tab[]).map((t) => (
+            {(['matches', 'bets', 'table'] as Tab[]).map((t) => (
               <button key={t} className={tab === t ? 'tab active' : 'tab'} onClick={() => setTab(t)} aria-current={tab === t ? 'page' : undefined}>
-                {t === 'matches' ? 'Matches' : t === 'portfolio' ? 'My picks' : 'Table'}
-                {t === 'portfolio' && data.account.positions.length > 0 && <span className="count">{data.account.positions.length}</span>}
+                {t === 'matches' ? 'Matches' : t === 'bets' ? 'My bets' : 'Table'}
+                {t === 'bets' && openCount > 0 && <span className="count">{openCount}</span>}
               </button>
             ))}
           </nav>
           <div className="account">
             {data.signedIn ? (
               <>
-                <button className="bank" onClick={() => setTab('portfolio')} title="Your portfolio">
+                <button className="bank" onClick={() => setTab('bets')} title="Your bets">
                   <span className="bank-name">{data.playerName}</span>
                   <span className="bank-value">{credit(value)}</span>
                 </button>
@@ -117,8 +125,8 @@ export default function Game() {
               <p className="eyebrow">Premier League · virtual money</p>
               <h1>Back your football brain.</h1>
               <p className="lede">
-                Start with <b>$1,000</b> of play money. Buy shares in a win, draw or loss — each pays <b>$1</b> if you’re right.
-                Prices come from the form book; beat them and climb the table against your friends.
+                Start with <b>$1,000</b> of play money. Back a home win, draw or away win at fixed odds —
+                the odds you take are the odds you get paid at. Beat the bookie and climb the table against your friends.
               </p>
               <div className="hero-actions">
                 <a className="button" href="/login">Start playing — it’s free</a>
@@ -142,7 +150,7 @@ export default function Game() {
               <button className="icon-button" disabled={weekIndex <= 0} onClick={() => setWeek(data.weeks[weekIndex - 1].id)} aria-label="Previous gameweek"><ChevronLeft size={18} /></button>
               <div className="week-title">
                 <h2>{weekName}</h2>
-                <span>{data.signedIn ? <>Cash <b>{credit(data.account.cash)}</b> · Return <b className={pnl > 0 ? 'up' : pnl < 0 ? 'down' : ''}>{pnl > 0 ? '+' : ''}{credit(pnl)}</b></> : 'Tap a price to make a pick'}</span>
+                <span>{data.signedIn ? <>Cash <b>{credit(data.account.cash)}</b> · Profit <b className={pnl > 0 ? 'up' : pnl < 0 ? 'down' : ''}>{pnl > 0 ? '+' : ''}{credit(pnl)}</b></> : 'Tap the odds to place a bet'}</span>
               </div>
               <button className="icon-button" disabled={weekIndex < 0 || weekIndex >= data.weeks.length - 1} onClick={() => setWeek(data.weeks[weekIndex + 1].id)} aria-label="Next gameweek"><ChevronRight size={18} /></button>
             </div>
@@ -158,7 +166,7 @@ export default function Game() {
                   <div className="match-list">
                     {list.map((m) => (
                       <MatchCard key={m.id} market={m} account={data.account}
-                        onPick={(outcome, side = 'buy') => setTicket({ marketId: m.id, outcome, side })} />
+                        format={format} onPick={(outcome) => setTicket({ marketId: m.id, outcome })} />
                     ))}
                   </div>
                 </div>
@@ -167,12 +175,15 @@ export default function Game() {
 
             <footer className="source">
               <span>{data.notice}</span>
+              <div className="odds-format" aria-label="Odds format"><span>Odds</span>
+                <div className="segmented small">{FORMATS.map((f) => <button key={f.id} className={format === f.id ? 'on' : ''} onClick={() => chooseFormat(f.id)} aria-pressed={format === f.id}>{f.text}</button>)}</div>
+              </div>
               <button className="link" disabled={loading} onClick={() => void load()}><RefreshCw size={13} /> Refresh</button>
             </footer>
           </section>
         )}
 
-        {tab === 'portfolio' && <Portfolio data={data} onPick={(marketId, outcome, side) => setTicket({ marketId, outcome, side })} />}
+        {tab === 'bets' && <MyBets data={data} format={format} onRenamed={() => { void load(true); setToast('Name updated.'); }} />}
         {tab === 'table' && <Leaderboard signedIn={data.signedIn} />}
       </main>
 
@@ -182,9 +193,9 @@ export default function Game() {
       </footer>
 
       {market && ticket && (
-        <TradeSheet
-          key={`${ticket.marketId}-${ticket.outcome}-${ticket.side}`}
-          market={market} outcome={ticket.outcome} initialSide={ticket.side} data={data}
+        <BetSlip
+          key={`${ticket.marketId}-${ticket.outcome}`}
+          market={market} outcome={ticket.outcome} data={data} format={format}
           onClose={() => setTicket(null)}
           onDone={(next, message) => { setData(next); setTicket(null); setToast(message); }}
           onStale={() => void load(true)}

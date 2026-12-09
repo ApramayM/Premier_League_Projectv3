@@ -27,6 +27,13 @@ const large=model.priorRatings([{id:1,strength_overall_home:1250,strength_overal
 assert.ok(Math.abs((large.get(1)-large.get(3))-(small.get(1)-small.get(3)))<1e-6,'scale-free: same ordering pattern gives the same spread');
 assert.equal(model.priorRatings([{id:1,strength:null},{id:2,strength:null}]).get(1),1500,'no strength data -> neutral');
 
+// Offered odds sit on the bookmaker ladder (so every format is exact) and follow the probabilities.
+const ladder=new Set(model.LADDER.map(([n,d])=>1+n/d));
+for(const ps of [even,big,flipped,[0.98,0.01,0.01],[0.02,0.02,0.96]]){const o=model.fairOdds(ps);assert.ok(o.every(x=>ladder.has(x)&&x>=1.01),'ladder odds: '+o);}
+assert.deepEqual(model.fairOdds([0.5,0.25,0.25]),[2,4,4]);assert.deepEqual(model.fairOdds([0.545,0.25,0.2]),[1+5/6,4,5]);
+const ob=model.fairOdds(big);assert.ok(ob[0]<ob[1]&&ob[1]<ob[2],'favourite has the shortest price');
+for(const p of [0.3,0.45,0.6])assert.ok(Math.abs(1/model.fairOdds([p])[0]-p)<0.03,'snapping moves implied probability by under 3 points');
+
 // ---- Schema is idempotent (applied on every cold start) ----
 const pg=new PGlite();const {SCHEMA}=await import(compile('schema'));
 for(let run=0;run<2;run++)for(const s of SCHEMA)await pg.exec(s);
@@ -63,4 +70,4 @@ assert.equal(auth.googleClientId('123-abc.apps.googleusercontent.com.apps.google
 assert.equal(auth.googleClientId(' 123-abc.apps.googleusercontent.com '),'123-abc.apps.googleusercontent.com');
 assert.equal(auth.googleClientId(''),null);
 await pg.close();
-console.log('PASS: Elo pricing shape and conservation, idempotent schema, per-player sessions (alias regression), case-insensitive names, salted scrypt passwords, name rules, origin guard, Google client ID repair.');
+console.log('PASS: Elo pricing shape and conservation, bookmaker-ladder odds, idempotent schema, per-player sessions (alias regression), case-insensitive names, salted scrypt passwords, name rules, origin guard, Google client ID repair.');

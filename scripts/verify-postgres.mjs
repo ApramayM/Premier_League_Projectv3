@@ -10,15 +10,24 @@ globalThis.__touchlineTestDb=database;
 const mockDatabase='data:text/javascript,export const db=()=>globalThis.__touchlineTestDb;';
 const marketUrl=compile('market'),historyUrl=compile('history',{'./market':marketUrl});
 const storeUrl=compile('store',{'./database':mockDatabase,'./market':marketUrl,'./history':historyUrl});const store=await import(storeUrl);
-const {freshAccount,examples,executeTrade,UNIT}=await import(marketUrl);const m=examples[0];
-let account=await store.loadAccount('test:live');assert.equal(account.cash,1000*UNIT);
-const bought=await store.saveAccount('test:live',executeTrade(account,m,'home','buy',100,m.prices[0]));
+const {freshAccount,examples,placeBet,UNIT}=await import(marketUrl);const m=examples[0];
+let account=await store.loadAccount('test:live');assert.equal(account.cash,1000*UNIT);assert.equal(account.version,2);
+const bought=await store.saveAccount('test:live',placeBet(account,m,'home',40*UNIT,m.odds[0]));
 await assert.rejects(()=>store.saveAccount('test:live',account),/another request/);
 await store.recordHistory('test:live',bought,[m]);await store.recordHistory('test:live',account,[m]);
 let history=await store.readHistory('test:live');assert.equal(history.length,1);assert.equal(history[0].revision,1);assert.equal(history[0].cash,bought.cash);
 const finals=[{...m,result:'home'}];await store.settleLivePortfolios(finals);await store.settleLivePortfolios(finals);
-const settled=await store.loadAccount('test:live');assert.equal(settled.positions.length,0);assert.equal(settled.cash,bought.cash+100*UNIT);assert.equal(settled.trades.filter(t=>t.kind==='settle').length,1);
+const settled=await store.loadAccount('test:live');assert.equal(settled.bets[0].status,'won');assert.equal(settled.cash,bought.cash+Math.round(40*UNIT*m.odds[0]),'paid once');
 history=await store.readHistory('test:live');assert.equal(history[0].value,settled.cash);
+// A share-era row converts on read, is saved once, and settles at exactly $1 per share.
+const legacy={cash:900*UNIT,revision:3,positions:[{marketId:m.id,outcome:'away',shares:250,cost:100*UNIT}],trades:[],settled:[]};
+await pg.query("INSERT INTO portfolios (id,data,version) VALUES ('old:live',$1,3)",[JSON.stringify(legacy)]);
+const converted=await store.loadAccount('old:live',[m]);assert.equal(converted.bets[0].payout,250*UNIT);assert.equal(converted.revision,3);
+let r=await store.settleAccount('old:live',[m]);assert.equal(r.changed,true,'legacy row persisted');
+let row=(await pg.query("SELECT version,data FROM portfolios WHERE id='old:live'")).rows[0];assert.equal(JSON.parse(row.data).version,2);assert.equal(row.version,4);
+r=await store.settleAccount('old:live',[m]);assert.equal(r.changed,false,'no rewrite once converted');
+r=await store.settleAccount('old:live',[{...m,result:'away'}]);assert.equal(r.account.cash,1150*UNIT);
+await store.settleAccount('old:live',[{...m,result:'away'}]);assert.equal((await store.loadAccount('old:live')).cash,1150*UNIT,'settles once');
 const policyUrl=compile('odds-policy');const {ODDS_REFRESH_MS,snapshotIsFresh}=await import(policyUrl);assert.equal(snapshotIsFresh(Date.now()-ODDS_REFRESH_MS),false);assert.equal(snapshotIsFresh(Date.now()-3600000),true);
 const feed=await import(compile('feed',{'./store':storeUrl,'./market':marketUrl,'./odds-policy':policyUrl}));
 process.env.API_FOOTBALL_KEY='test-only-key';let requests=0;const originalFetch=globalThis.fetch;
@@ -40,5 +49,5 @@ try{
  await pg.exec("UPDATE feed_cache SET data='10' WHERE id LIKE 'football-budget:%'");await resetAttempt();await feed.refreshDailyOdds();assert.equal(requests,6,'Durable budget prevents provider call');
  const expired={...first.markets[0],snapshotAt:Date.now()-ODDS_REFRESH_MS-1};await database.prepare('UPDATE feed_cache SET data=? WHERE id=?').bind(JSON.stringify({markets:[expired]}),'api-football-epl').run();
  assert.equal((await feed.oddsMarkets()).markets[0].closed,true);assert.equal(requests,6,'Expired reads cannot retry');
- console.log('PASS: PostgreSQL balances, concurrency, settlement; cache-only reads; concurrent daily job guard; HTTP 200 errors; outage limits; bounded pagination; durable daily budget; expired-price closure.');
+ console.log('PASS: PostgreSQL balances, concurrency, settlement, share-era conversion; cache-only reads; concurrent daily job guard; HTTP 200 errors; outage limits; bounded pagination; durable daily budget; expired-price closure.');
 }finally{globalThis.fetch=originalFetch;delete process.env.API_FOOTBALL_KEY;await pg.close();}
