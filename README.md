@@ -39,6 +39,8 @@ npm test          # rules, pricing model, Postgres behaviour, auth
 npm run dev       # http://localhost:3000, with an embedded Postgres in .data/ (no setup)
 ```
 
+**Pricing backtest.** Download `https://football-data.co.uk/mmz4281/<season>/E0.csv` for seasons 2122–2526 into one folder (as `E0_<season>.csv`), then run `node scripts/backtest.mjs <folder>`. It replays the Elo model over every match, fits on 2022/23–2024/25, scores 2025/26 against results and against bookmaker closing odds, and reports how many of our prices a player copying the bookmakers could exploit.
+
 Node 22. Without `DATABASE_URL`, development uses an embedded Postgres (PGlite) saved under `.data/`. To work offline, point `FPL_API_BASE` at a mock of the FPL API.
 
 ```
