@@ -14,7 +14,7 @@ See **[DEPLOYMENT.md](DEPLOYMENT.md)**. You need a free Vercel account and a fre
 | --- | --- | --- |
 | Fixtures & results | Official Fantasy Premier League API (public, no key) | Yes (automatic) |
 | Odds | **House Elo model** (`lib/model.ts`): ratings seeded from FPL team strength, updated after every result, converted to home/draw/away probabilities with an ordered logit (Hvattum & Arntzen, 2010), quoted as fair decimal odds (no margin) | Yes (automatic) |
-| Bookmaker odds | API-Football, once a day, offered as quoted (bookmaker margin included), overriding the model where fresh | Optional (`API_FOOTBALL_KEY`) |
+| Bookmaker odds | [The Odds API](https://the-odds-api.com): margin-free median of ~20 UK bookmakers and exchanges, on the price ladder. Refreshed three times per matchweek gap (after the last match, midway, 90 min before the next kickoff), ~13 of the free plan's 500 monthly requests. The model fills any gap | Optional (`THE_ODDS_API_KEY`) |
 | Accounts | Player name + password (scrypt-hashed) | Yes (automatic) |
 | Google sign-in | Google Identity Services | Optional (`GOOGLE_CLIENT_ID`) |
 | Storage | Postgres (Neon); schema is applied automatically on first use | **Yes** (`DATABASE_URL`) |

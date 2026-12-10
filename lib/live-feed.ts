@@ -1,5 +1,5 @@
 import { db } from './store';
-import { connected, oddsMarkets } from './feed';
+import { connected, refreshOdds } from './feed';
 import { mapFixtures, type Bootstrap, type Fixture, type Week } from './fixtures';
 import type { Market } from './market';
 
@@ -60,12 +60,15 @@ export async function liveMarkets(force = false): Promise<LiveFeed> {
   if (lease.meta.changes !== 1) return prior ?? { ...EMPTY, notice: 'The schedule is updating. It will appear in a moment.' };
 
   try {
-    const [official, odds] = await Promise.all([fixtureSource(force), oddsMarkets()]);
+    const official = await fixtureSource(force);
+    // Makes a provider request only when a scheduled refresh has come due (three per matchweek gap).
+    const odds = await refreshOdds(official.fixtures.map((f) => f.kickoff_time));
     const merged = mapFixtures(official.bootstrap, official.fixtures, prior?.markets ?? [], odds.markets);
-    const bookmaker = merged.markets.some((m) => m.quoted && m.source.startsWith('api-football'));
-    const notice = bookmaker
-      ? 'Prices from bookmaker odds (API-Football), with the house model filling any gaps.'
-      : 'Prices from the Touchline model: Elo ratings built from this season’s results.' + (connected() ? ' ' + odds.notice : '');
+    const books = merged.markets.filter((m) => m.quoted && m.source.startsWith('bookmakers:'));
+    const most = Math.max(0, ...books.map((m) => Number(m.source.split(':')[1])));
+    const notice = books.length
+      ? `Odds: consensus of up to ${most} UK bookmakers, margin removed (via The Odds API), refreshed after each matchweek, midweek and just before the next. The Touchline model prices any match they don’t cover.`
+      : 'Prices from the Touchline model: Elo ratings built from this season’s results.' + (connected() && odds.notice ? ' ' + odds.notice : '');
     const feed: LiveFeed = { ...merged, notice, fetchedAt: Date.now(), fixturesUpdated: official.updated, fixturesConnected: true };
     await putCache('weekly-markets-v2', feed.fetchedAt, feed);
     return feed;

@@ -19,6 +19,8 @@ const aliases: Record<string, string> = {
   'brighton and hove albion': 'brighton', 'brighton & hove albion': 'brighton',
   'nottm forest': 'nottingham forest', 'nott m forest': 'nottingham forest', leeds: 'leeds united',
   wolves: 'wolverhampton wanderers', ipswich: 'ipswich town', 'west ham': 'west ham united',
+  'afc bournemouth': 'bournemouth', leicester: 'leicester city', hull: 'hull city', coventry: 'coventry city',
+  'sheffield utd': 'sheffield united', luton: 'luton town', 'leeds utd': 'leeds united', 'west bromwich albion': 'west brom',
 };
 
 export function teamKey(name: string) {
