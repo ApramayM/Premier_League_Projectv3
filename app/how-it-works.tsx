@@ -20,7 +20,7 @@ export default function HowItWorks({ variant = 'button' }: { variant?: 'button' 
               <li><b>Your odds are locked when you bet.</b> If the price moves afterwards, you still get paid at the odds you took.</li>
               <li><b>Bets close at kickoff</b> and can’t be cancelled once placed.</li>
               <li><b>Spread your risk.</b> You can stake at most 10% of your bankroll on any one match.</li>
-              <li><b>Bets settle automatically</b> once the official result is in — usually within a few hours of full time. Winnings land in your cash.</li>
+              <li><b>Bets settle automatically</b> on the result at the final whistle — within about three hours of kickoff, or at the latest by the next morning. Winnings land in your cash.</li>
               <li><b>Climb the table.</b> Players are ranked by balance: cash plus stakes still in play. The skill is spotting odds that are too generous.</li>
             </ol>
             <p className="muted small">Odds come from our Elo model (team ratings updated after every result) with no bookmaker margin, so they’re fairer than you’d find at a real bookie. You can switch between decimal, fractional and American odds at the bottom of the Matches page.</p>

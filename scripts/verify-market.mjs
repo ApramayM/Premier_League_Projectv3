@@ -78,7 +78,12 @@ assert.equal(mapFixtures(bootstrap,[fixture],[],[{...quote,closed:true}],NOW).ma
 // Kickoff passed or no date: not tradable.
 assert.equal(mapFixtures(bootstrap,[fixture],[],[],Date.parse(fixture.kickoff_time)+1).markets[0].quoted,false);
 assert.equal(mapFixtures(bootstrap,[{...fixture,kickoff_time:null}],[],[],NOW).markets[0].quoted,false);
-const provisional=mapFixtures(bootstrap,[{...fixture,started:true,finished:false,finished_provisional:true,team_h_score:2,team_a_score:1}],[],[],NOW);assert.equal(provisional.markets[0].result,undefined);assert.equal(provisional.markets[0].quoted,false);
+const provisional=mapFixtures(bootstrap,[{...fixture,started:true,finished:false,finished_provisional:true,team_h_score:2,team_a_score:1}],[],[],NOW);assert.equal(provisional.markets[0].result,undefined,'provisional flag before kickoff+2.5h is ignored');assert.equal(provisional.markets[0].quoted,false);
+// Final whistle: FPL marks finished_provisional; settle once 2.5h have passed since kickoff, without waiting for its end-of-week check.
+const KO=Date.parse(fixture.kickoff_time),ft={...fixture,started:true,finished:false,finished_provisional:true,team_h_score:0,team_a_score:6};
+assert.equal(mapFixtures(bootstrap,[ft],[],[],KO+2.5*3600000).markets[0].result,'away');assert.equal(mapFixtures(bootstrap,[ft],[],[],KO+2*3600000).markets[0].result,undefined);
+assert.equal(mapFixtures(bootstrap,[{...ft,started:false}],[],[],KO+3*3600000).markets[0].result,undefined,'never settles a match marked not started');
+assert.equal(mapFixtures(bootstrap,[{...ft,finished_provisional:false}],[],[],KO+3*3600000).markets[0].result,undefined,'still in play');
 const finished=mapFixtures(bootstrap,[{...fixture,started:true,finished:true,finished_provisional:true,team_h_score:2,team_a_score:1}],[],[],NOW);assert.equal(finished.markets[0].result,'home');assert.equal(finished.selectedWeek,7);
 const draw=mapFixtures(bootstrap,[{...fixture,finished:true,finished_provisional:true,team_h_score:1,team_a_score:1}],[],[],NOW);assert.equal(draw.markets[0].result,'draw');
 const missingScore=mapFixtures(bootstrap,[{...fixture,finished:true,finished_provisional:true,team_h_score:null,team_a_score:1}],[],[],NOW);assert.equal(missingScore.markets[0].result,undefined);

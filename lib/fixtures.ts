@@ -34,6 +34,8 @@ export function sameFixture(a: Pick<Market, 'home' | 'away' | 'kickoff'>, b: Pic
 }
 
 const validScore = (n: number | null) => Number.isInteger(n) && (n as number) >= 0;
+/** A match is over by this long after kickoff (90 minutes, half-time and stoppage time). */
+export const FULL_TIME_AFTER_MS = 2.5 * 3600_000;
 
 /**
  * Merge the official schedule with bookmaker quotes (if any) and the house model.
@@ -57,7 +59,12 @@ export function mapFixtures(bootstrap: Bootstrap, fixtures: Fixture[], previous:
     const quote = quotes.find((m) => !m.closed && sameFixture(m, identity));
 
     const scoresValid = validScore(f.team_h_score) && validScore(f.team_a_score);
-    const result: Outcome | undefined = prior?.result ?? (f.finished === true && f.finished_provisional === true && scoresValid
+    // Settle on the result at the final whistle, as bookmakers do. FPL sets finished_provisional at
+    // full time but only sets finished after its end-of-gameweek data check, which can be days later.
+    // The time guard ignores a provisional flag that appears implausibly early.
+    const fullTime = f.finished === true ||
+      (f.finished_provisional === true && f.started === true && !!f.kickoff_time && now - Date.parse(f.kickoff_time) >= FULL_TIME_AFTER_MS);
+    const result: Outcome | undefined = prior?.result ?? (fullTime && scoresValid
       ? (f.team_h_score! > f.team_a_score! ? 'home' : f.team_h_score! < f.team_a_score! ? 'away' : 'draw')
       : undefined);
 
