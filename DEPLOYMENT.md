@@ -1,4 +1,4 @@
-# Deploying Touchline
+# Deploying FoBet
 
 The only thing you must set up is a database. Everything else is optional.
 
@@ -35,7 +35,7 @@ Vercel sends it automatically with the daily job (03:05 UTC), which settles ever
 | --- | --- |
 | `THE_ODDS_API_KEY` | Bookmaker odds from The Odds API (free plan: 500 requests/month). Refreshes three times per matchweek gap, about 13 requests a month; capped in code at 3/day and 40/month. Without it, the house Elo model prices every match. API-Football's free plan does **not** cover the current season (verified 10 Dec 2026), so it is no longer used. |
 | `GOOGLE_CLIENT_ID` | A "Continue with Google" button. Create an OAuth *Web* client in Google Cloud and add your site URL to its *Authorized JavaScript origins*. |
-| `APP_ORIGIN` | Pins the allowed origin (e.g. `https://touchline.vercel.app`). Without it, requests are checked against the host they were sent to. |
+| `APP_ORIGIN` | Pins the allowed origin (e.g. `https://fobet.vercel.app`). Without it, requests are checked against the host they were sent to. |
 
 ## Verified in production (8 Dec 2026)
 

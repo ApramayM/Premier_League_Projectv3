@@ -11,7 +11,7 @@ export default function HowItWorks({ variant = 'button' }: { variant?: 'button' 
         <div className="sheet-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="how-title">
             <div className="sheet-head">
-              <h2 id="how-title">How Touchline works</h2>
+              <h2 id="how-title">How FoBet works</h2>
               <button className="icon-button" onClick={() => setOpen(false)} aria-label="Close"><X size={18} /></button>
             </div>
             <ol className="rules">

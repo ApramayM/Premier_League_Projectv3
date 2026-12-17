@@ -63,12 +63,12 @@ export default function MyBets({ data, format, onRenamed }: { data: Snapshot; fo
           <div className="chart">
             <ResponsiveContainer width="100%" height={200}>
               <AreaChart data={points} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
-                <defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#1f7a55" stopOpacity={0.25} /><stop offset="100%" stopColor="#1f7a55" stopOpacity={0} /></linearGradient></defs>
-                <CartesianGrid vertical={false} stroke="#e6ebe8" />
-                <XAxis dataKey="at" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} tick={{ fontSize: 11, fill: '#6b7a74' }} axisLine={false} tickLine={false} minTickGap={40} />
-                <YAxis width={56} tickFormatter={(v) => `$${Math.round(v)}`} tick={{ fontSize: 11, fill: '#6b7a74' }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
+                <defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--green)" stopOpacity={0.25} /><stop offset="100%" stopColor="var(--green)" stopOpacity={0} /></linearGradient></defs>
+                <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
+                <XAxis dataKey="at" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={(t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} minTickGap={40} />
+                <YAxis width={56} tickFormatter={(v) => `$${Math.round(v)}`} tick={{ fontSize: 11, fill: 'var(--muted)' }} axisLine={false} tickLine={false} domain={['auto', 'auto']} />
                 <Tooltip formatter={(v) => [credit(Number(v) * UNIT), 'Balance']} labelFormatter={(t) => new Date(Number(t)).toLocaleString()} />
-                <Area dataKey="value" stroke="#1f7a55" strokeWidth={2} fill="url(#fill)" isAnimationActive={false} />
+                <Area dataKey="value" stroke="var(--green)" strokeWidth={2} fill="url(#fill)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>

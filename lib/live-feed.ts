@@ -15,7 +15,7 @@ const MARKET_TTL = 5 * 60_000;
 
 async function publicJson(url: string) {
   const r = await fetch(url, {
-    headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; TouchlineFanGame/1.0)' },
+    headers: { Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (compatible; FoBetFanGame/1.0)' },
     signal: AbortSignal.timeout(15000), cache: 'no-store',
   });
   if (!r.ok) throw new Error(`Premier League fixture feed returned ${r.status}.`);
@@ -67,8 +67,8 @@ export async function liveMarkets(force = false): Promise<LiveFeed> {
     const books = merged.markets.filter((m) => m.quoted && m.source.startsWith('bookmakers:'));
     const most = Math.max(0, ...books.map((m) => Number(m.source.split(':')[1])));
     const notice = books.length
-      ? `Odds: consensus of up to ${most} UK bookmakers, margin removed (via The Odds API), refreshed after each matchweek, midweek and just before the next. The Touchline model prices any match they don’t cover.`
-      : 'Prices from the Touchline model: Elo ratings built from this season’s results.' + (connected() && odds.notice ? ' ' + odds.notice : '');
+      ? `Odds: consensus of up to ${most} UK bookmakers, margin removed (via The Odds API), refreshed after each matchweek, midweek and just before the next. The FoBet model prices any match they don’t cover.`
+      : 'Prices from the FoBet model: Elo ratings built from this season’s results.' + (connected() && odds.notice ? ' ' + odds.notice : '');
     const feed: LiveFeed = { ...merged, notice, fetchedAt: Date.now(), fixturesUpdated: official.updated, fixturesConnected: true };
     await putCache('weekly-markets-v2', feed.fetchedAt, feed);
     return feed;

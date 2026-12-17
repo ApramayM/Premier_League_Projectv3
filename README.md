@@ -1,4 +1,4 @@
-# Touchline
+# FoBet
 
 **Premier League betting with play money.** Everyone starts with $1,000 of virtual dollars, backs home / draw / away at fixed odds, and climbs a shared table. A winning bet pays stake × odds; a losing one pays nothing.
 

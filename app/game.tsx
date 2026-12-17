@@ -188,7 +188,7 @@ export default function Game() {
       </main>
 
       <footer className="site-footer">
-        <span>Touchline · a free fan game. Virtual money only — no deposits, no prizes, no real bets.</span>
+        <span>FoBet · faux bets on real football. Virtual money only — no deposits, no prizes, no real bets.</span>
         <span>Not affiliated with the Premier League. <HowItWorks variant="link" /></span>
       </footer>
 
