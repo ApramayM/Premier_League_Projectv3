@@ -38,11 +38,13 @@ export default function MatchCard({ market: m, account, format, onPick }: { mark
           const won = finished && m.result === o;
           const text = o === 'home' ? m.homeShort || m.home : o === 'away' ? m.awayShort || m.away : 'Draw';
           return (
-            <button key={o} className={`price ${staked ? 'held' : ''} ${won ? 'won' : ''}`} disabled={!tradable} onClick={() => onPick(o)}
-              aria-label={`${label(m, o)}${odds ? `, odds ${formatOdds(odds, format)}` : ''}${staked ? `, you have ${credit(staked)} on this` : ''}`}>
+            // The visible text is the accessible name (so "tap ARS 1.80" works in voice control);
+            // screen readers also hear the full outcome.
+            <button key={o} className={`price ${staked ? 'held' : ''} ${won ? 'won' : ''}`} disabled={!tradable} onClick={() => onPick(o)}>
               <span className="price-label">{text}</span>
               <span className="price-value">{won ? '✓ Won' : odds ? formatOdds(odds, format) : '—'}</span>
               {staked > 0 && <span className="price-held">{credit(staked)} on</span>}
+              <span className="sr-only">{o === 'draw' ? `, draw in ${m.home} v ${m.away}` : `, ${label(m, o)} to win`}</span>
             </button>
           );
         })}

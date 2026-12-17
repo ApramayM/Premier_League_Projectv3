@@ -92,7 +92,7 @@ export default function BetSlip({ market: m, outcome: initialOutcome, data, form
               <span>Stake</span>
               <div className="amount-input">
                 <i>$</i>
-                <input ref={input} inputMode="decimal" placeholder="10" value={amount}
+                <input ref={input} inputMode="decimal" placeholder="0.00" value={amount}
                   onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ''))} aria-describedby="sheet-summary" />
               </div>
             </label>

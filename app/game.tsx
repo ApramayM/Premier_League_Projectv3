@@ -5,20 +5,26 @@ import { STARTING_CASH, credit, freshAccount, openBets, portfolioValue, type Mar
 import { api, kickoffDay, type OddsFormat, type Snapshot } from './types';
 import MatchCard from './match-card';
 import BetSlip from './bet-slip';
-import MyBets from './my-bets';
+import dynamic from 'next/dynamic';
 import Leaderboard from './leaderboard';
 import HowItWorks from './how-it-works';
 import Brand from './brand';
 
 type Tab = 'matches' | 'bets' | 'table';
+// Recharts is ~100 KB; keep it off the first load and fetch it when "My bets" opens.
+const MyBets = dynamic(() => import('./my-bets'), { loading: () => <div className="skeleton-list"><div className="skeleton" /><div className="skeleton" /></div> });
+type Appearance = 'auto' | 'light' | 'dark';
+const APPEARANCES: { id: Appearance; text: string }[] = [{ id: 'auto', text: 'Auto' }, { id: 'light', text: 'Light' }, { id: 'dark', text: 'Dark' }];
 const FORMATS: { id: OddsFormat; text: string }[] = [{ id: 'decimal', text: '2.50' }, { id: 'fractional', text: '6/4' }, { id: 'american', text: '+150' }];
 const EMPTY: Snapshot = {
   signedIn: false, playerName: null, googleEnabled: false, account: freshAccount(), history: [],
   settlementStatus: { completedAt: null, healthy: false }, markets: [], weeks: [], selectedWeek: 0, notice: '', fetchedAt: 0, fixturesConnected: false,
 };
 
-export default function Game() {
-  const [data, setData] = useState<Snapshot>(EMPTY);
+// signedInHint comes from the server (session cookie present), so the first paint already has the
+// right layout: no hero popping in above the fixtures once data arrives.
+export default function Game({ signedInHint = false }: { signedInHint?: boolean }) {
+  const [data, setData] = useState<Snapshot>(() => ({ ...EMPTY, signedIn: signedInHint }));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
   const [toast, setToast] = useState('');
@@ -30,6 +36,15 @@ export default function Game() {
     const saved = localStorage.getItem('odds-format');
     if (saved === 'decimal' || saved === 'fractional' || saved === 'american') setFormat(saved);
   }, []);
+  const [appearance, setAppearance] = useState<Appearance>('auto');
+  useEffect(() => {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light' || saved === 'dark') setAppearance(saved);
+  }, []);
+  const chooseAppearance = (a: Appearance) => {
+    setAppearance(a);
+    (window as unknown as { __fobetTheme?: (p: Appearance) => void }).__fobetTheme?.(a);
+  };
   const chooseFormat = (f: OddsFormat) => { setFormat(f); localStorage.setItem('odds-format', f); };
   const pending = useRef(false);
 
@@ -106,20 +121,20 @@ export default function Game() {
             {data.signedIn ? (
               <>
                 <button className="bank" onClick={() => setTab('bets')} title="Your bets">
-                  <span className="bank-name">{data.playerName}</span>
-                  <span className="bank-value">{credit(value)}</span>
+                  <span className="bank-name">{data.playerName ?? '\u00a0'}</span>
+                  <span className="bank-value">{data.fetchedAt ? credit(value) : '$—'}</span>
                 </button>
                 <button className="icon-button" onClick={signOut} aria-label="Sign out" title="Sign out"><LogOut size={17} /></button>
               </>
             ) : (
-              <a className="button small" href="/login">{loading ? '…' : 'Play free'}</a>
+              <a className="button small" href="/login">Play free</a>
             )}
           </div>
         </div>
       </header>
 
       <main className="page">
-        {!data.signedIn && !loading && !error && (
+        {!data.signedIn && !error && (
           <section className="hero">
             <div>
               <p className="eyebrow">Premier League · virtual money</p>
@@ -175,7 +190,7 @@ export default function Game() {
 
             <footer className="source">
               <span>{data.notice}</span>
-              <div className="odds-format" aria-label="Odds format"><span>Odds</span>
+              <div className="odds-format" role="group" aria-label="Odds format"><span>Odds</span>
                 <div className="segmented small">{FORMATS.map((f) => <button key={f.id} className={format === f.id ? 'on' : ''} onClick={() => chooseFormat(f.id)} aria-pressed={format === f.id}>{f.text}</button>)}</div>
               </div>
               <button className="link" disabled={loading} onClick={() => void load()}><RefreshCw size={13} /> Refresh</button>
@@ -190,6 +205,9 @@ export default function Game() {
       <footer className="site-footer">
         <span>FoBet · faux bets on real football. Virtual money only — no deposits, no prizes, no real bets.</span>
         <span>Not affiliated with the Premier League. <HowItWorks variant="link" /></span>
+        <div className="appearance" role="group" aria-label="Appearance"><span>Appearance</span>
+          <div className="segmented small">{APPEARANCES.map((a) => <button key={a.id} className={appearance === a.id ? 'on' : ''} onClick={() => chooseAppearance(a.id)} aria-pressed={appearance === a.id}>{a.text}</button>)}</div>
+        </div>
       </footer>
 
       {market && ticket && (

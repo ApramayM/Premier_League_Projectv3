@@ -31,6 +31,22 @@ Results also settle whenever a player opens the site, so the cron is a safety ne
 - The table ranks players who bet in the last 30 days by balance (cash + open stakes); ties share a rank.
 - Accounts from the earlier share-trading version convert losslessly: each holding becomes a bet with stake = what was paid and returns = shares × $1, so the odds are exactly the average price paid.
 
+## Design
+
+"Programme": the matchday programme you kept in a drawer. Cream stock, claret, gold; Source Serif
+headlines over Lato, both self-hosted by `next/font`. Every colour is a CSS token in
+`app/globals.css`; `[data-theme='dark']` is Programme at night (oxblood and gold). The theme follows
+the device setting unless the player picks Light or Dark in the footer.
+
+Standards it is held to (re-check after visual changes):
+
+- WCAG AA contrast for every token pair in both themes (text 4.5:1, input borders and focus rings 3:1).
+- Lighthouse: accessibility, best practices and SEO at 100; performance 95+ on the mobile preset.
+- No layout shift on load (the server tells the page whether a session cookie exists, so the
+  signed-in or signed-out layout is right on first paint).
+- 44px touch targets on touch screens; odds buttons' accessible names start with their visible text.
+- Link previews (`public/og.jpg`), home-screen icons and a web manifest (`app/manifest.ts`).
+
 ## Develop
 
 ```bash

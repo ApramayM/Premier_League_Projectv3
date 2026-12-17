@@ -1,34 +1,41 @@
 import type { Metadata, Viewport } from 'next';
-import { Cormorant_Garamond, Libre_Caslon_Text, Playfair_Display } from 'next/font/google';
+import { Lato, Source_Serif_4 } from 'next/font/google';
 import './globals.css';
 
-// Display faces for the serif themes, self-hosted by Next at build time (no request to Google from visitors).
-// preload: false — a face is only downloaded when the active theme actually renders it.
-const cormorant = Cormorant_Garamond({ subsets: ['latin'], weight: ['500', '600', '700'], style: ['normal', 'italic'], variable: '--font-cormorant', display: 'swap', preload: false });
-const playfair = Playfair_Display({ subsets: ['latin'], weight: ['500', '600', '700'], style: ['normal', 'italic'], variable: '--font-playfair', display: 'swap', preload: false });
-const caslon = Libre_Caslon_Text({ subsets: ['latin'], weight: ['400', '700'], style: ['normal', 'italic'], variable: '--font-caslon', display: 'swap', preload: false });
+// Self-hosted by next/font at build time: no request to Google from visitors, and a size-adjusted
+// local fallback so text doesn't jump when the web font arrives.
+const lato = Lato({ subsets: ['latin'], weight: ['400', '700'], style: ['normal'], variable: '--font-lato', display: 'swap' });
+const serif = Source_Serif_4({ subsets: ['latin'], weight: ['600'], style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
+
+const ORIGIN = process.env.APP_ORIGIN || 'https://premierleagueprojectv3.vercel.app';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(ORIGIN),
+  applicationName: 'FoBet',
   title: 'FoBet · faux bets on real football',
   description: 'Start with $1,000 of virtual money, back Premier League results, and climb the table against your friends.',
-  icons: { icon: '/favicon.svg' },
+  icons: { icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/icon-192.png', sizes: '192x192', type: 'image/png' }], apple: '/apple-touch-icon.png' },
   openGraph: {
     title: 'FoBet · faux bets on real football',
     description: 'Start with $1,000 of play money. Back results. Beat your mates.',
     type: 'website',
+    siteName: 'FoBet',
+    images: [{ url: '/og.jpg', width: 1200, height: 630, alt: 'FoBet — faux bets on real football' }],
   },
+  twitter: { card: 'summary_large_image', title: 'FoBet · faux bets on real football', description: 'Start with $1,000 of play money. Back results. Beat your mates.', images: ['/og.jpg'] },
+  appleWebApp: { title: 'FoBet', statusBarStyle: 'black-translucent' },
 };
 
-const THEMES = { pitch: '#0f2b27', floodlight: '#0a0e16', programme: '#5e1426', terrace: '#111111', members: '#1a0a0f', directors: '#0f1a2e', letterpress: '#faf7f0' } as const;
-const THEME_SCRIPT = `(function(){try{var T=${JSON.stringify(THEMES)};var q=new URLSearchParams(location.search).get('theme');if(q&&T[q])localStorage.setItem('theme',q);var t=localStorage.getItem('theme');if(!t||!T[t])t='pitch';if(t!=='pitch')document.documentElement.dataset.theme=t;var c=function(){var m=document.querySelector('meta[name=theme-color]');if(m)m.content=T[t];};c();document.addEventListener('DOMContentLoaded',c);}catch(e){}})();`;
+// Runs before first paint so the right theme never flashes. Follows the device's light/dark setting
+// unless the player picked one in the footer (stored as 'light' or 'dark'; anything else means auto).
+const THEME_SCRIPT = `(function(){try{var C={light:'#5e1426',dark:'#1a0a0f'};var m=matchMedia('(prefers-color-scheme: dark)');function pref(){var p=localStorage.getItem('theme');return p==='light'||p==='dark'?p:'auto';}function apply(){var p=pref(),t=p==='auto'?(m.matches?'dark':'light'):p;document.documentElement.dataset.theme=t;var e=document.querySelector('meta[name=theme-color]');if(e)e.content=C[t];}window.__fobetTheme=function(p){localStorage.setItem('theme',p);apply();};apply();m.addEventListener('change',apply);document.addEventListener('DOMContentLoaded',apply);}catch(e){}})();`;
 
-export const viewport: Viewport = { themeColor: '#0f2b27', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#5e1426', width: 'device-width', initialScale: 1, viewportFit: 'cover' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${playfair.variable} ${caslon.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${lato.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
-        {/* Runs before first paint so a chosen theme never flashes. ?theme=name previews and remembers one; ?theme=pitch resets. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>{children}</body>
